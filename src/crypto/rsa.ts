@@ -54,9 +54,13 @@ function gcd(a: bigint, b: bigint): { gcd: bigint; x: bigint; y: bigint } {
   return {gcd: oldR, x: oldS, y: oldT};
 }
 
-export function generateKeyPair(bits: number, t: number, e = 65537n): { keypair: KeyPair, p: bigint, q: bigint } {
-  const p = generatePrime(bits, t);
-  const q = generatePrime(bits, t);
+export function generateKeyPair(bits: number, t: number, e = 65537n, p1?: bigint, q1?: bigint): {
+  keypair: KeyPair,
+  p: bigint,
+  q: bigint
+} {
+  const p = p1 ? p1 : generatePrime(bits, t);
+  const q = q1 ? q1 : generatePrime(bits, t);
   const n = p * q;
   const phi = (p - 1n) * (q - 1n);
   const g = gcd(e, phi);

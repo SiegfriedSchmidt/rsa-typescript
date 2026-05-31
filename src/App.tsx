@@ -6,7 +6,7 @@ import AnalysisPage from "./pages/AnalysisPage.tsx";
 const router = createHashRouter(createRoutesFromElements(
   <Route element={<RootLayout/>}>
     <Route index element={<HomePage/>}/>
-    <Route path="/cryptanalysis" element={<AnalysisPage/>}/>
+    <Route path="/analysis" element={<AnalysisPage/>}/>
   </Route>
 ))
 

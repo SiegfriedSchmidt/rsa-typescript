@@ -1,9 +1,9 @@
-import React, {useState, useMemo, useCallback} from 'react';
+import React, {useState, useCallback} from 'react';
+import {useNavigate} from 'react-router-dom';
 import type {CipherMode, Privkey, Pubkey} from "../types/general.ts";
 import {
   CodeBadge,
   Container,
-  FooterNote,
   GithubLink,
   Input,
   Label,
@@ -17,64 +17,35 @@ import {
   ActionButton,
   CopyNotification
 } from "../styles/StyledComponents.ts";
-import {ALPHABET, GITHUB_ALGORITHM_URL, LONG_TEXT_FILENAME, TEST_TEXTS} from "../types/constants.ts";
-import {alphabetToBlocks, blocksToAlphabet, cleanText} from "../crypto/helpers.ts";
+import {GITHUB_ALGORITHM_URL, LONG_TEXT_FILENAME, TEST_TEXTS} from "../types/constants.ts";
+import {cleanText} from "../crypto/helpers.ts";
 import {generateKeyPair, encrypt, decrypt} from "../crypto/rsa.ts";
 
-
-const m = ALPHABET.slice(1)
-const b = alphabetToBlocks(m, 166n)
-console.log(b)
-console.log(blocksToAlphabet(b, 166n))
-const keypair = generateKeyPair(1024, 5)
-console.info(keypair)
-const c = encrypt(m, keypair.keypair.pubkey)
-console.log(c)
-console.log(decrypt(c, keypair.keypair.privkey))
-
-
 const HomePage: React.FC = () => {
-  // ----- Message & Mode -----
+  const navigate = useNavigate();
+
   const [message, setMessage] = useState<string>('CRYPTO');
   const [cipherMode, setCipherMode] = useState<CipherMode>('encrypt');
   const [showCopyNotification, setShowCopyNotification] = useState(false);
   const [longText, setLongText] = useState<string>('');
   const [isLoadingLongText, setIsLoadingLongText] = useState(false);
 
-  // ----- RSA Key State -----
   const [pubkey, setPubkey] = useState<Pubkey>({e: 65537n, n: 0n});
   const [privkey, setPrivkey] = useState<Privkey>({d: 0n, n: 0n});
   const [p, setP] = useState<bigint>(0n);
   const [q, setQ] = useState<bigint>(0n);
   const [diffPQ, setDiffPQ] = useState<bigint>(0n);
 
-  // Manual key overrides
   const [manualE, setManualE] = useState<string>('65537');
   const [manualD, setManualD] = useState<string>('');
   const [manualN, setManualN] = useState<string>('');
 
-  // Key generation settings
-  const [bits, setBits] = useState<number>(8);    // bits for p and q (small for demo, but can be increased)
+  const [bits, setBits] = useState<number>(8);
   const [primalityTests, setPrimalityTests] = useState<number>(5);
 
-  // ----- Computed Ciphertext -----
-  const cipherText = useMemo(() => {
-    if (!message.trim()) return '';
-    try {
-      if (cipherMode === 'encrypt') {
-        if (!pubkey.n) return 'Сначала сгенерируйте или введите ключ';
-        return encrypt(message, pubkey);
-      } else {
-        if (!privkey.d || !privkey.n) return 'Сначала сгенерируйте или введите ключ';
-        return decrypt(message, privkey);
-      }
-    } catch (err) {
-      console.error(err);
-      return 'Ошибка: проверьте ключи и сообщение';
-    }
-  }, [message, cipherMode, pubkey, privkey]);
+  const [cipherText, setCipherText] = useState<string>('');
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
-  // ----- Key Generation -----
   const handleGenerateKeyPair = useCallback(() => {
     try {
       const eNum = BigInt(manualE);
@@ -84,7 +55,6 @@ const HomePage: React.FC = () => {
       setP(genP);
       setQ(genQ);
       setDiffPQ(genP > genQ ? genP - genQ : genQ - genP);
-      // Update manual fields to match generated values
       setManualE(keypair.pubkey.e.toString());
       setManualD(keypair.privkey.d.toString());
       setManualN(keypair.pubkey.n.toString());
@@ -94,7 +64,6 @@ const HomePage: React.FC = () => {
     }
   }, [bits, primalityTests, manualE]);
 
-  // ----- Manual Key Update -----
   const applyManualKeys = useCallback(() => {
     try {
       const eNum = BigInt(manualE);
@@ -106,7 +75,6 @@ const HomePage: React.FC = () => {
       }
       setPubkey({e: eNum, n: nNum});
       setPrivkey({d: dNum, n: nNum});
-      // Clear p,q display when manual keys are used
       setP(0n);
       setQ(0n);
       setDiffPQ(0n);
@@ -115,7 +83,39 @@ const HomePage: React.FC = () => {
     }
   }, [manualE, manualD, manualN]);
 
-  // ----- Message handlers (same as before) -----
+  const performOperation = useCallback(() => {
+    if (!message.trim()) {
+      setCipherText('');
+      return;
+    }
+
+    setIsProcessing(true);
+    setTimeout(() => {
+      try {
+        if (cipherMode === 'encrypt') {
+          if (!pubkey.n) {
+            setCipherText('Сначала сгенерируйте или введите ключ');
+          } else {
+            const result = encrypt(message, pubkey);
+            setCipherText(result);
+          }
+        } else {
+          if (!privkey.d || !privkey.n) {
+            setCipherText('Сначала сгенерируйте или введите ключ');
+          } else {
+            const result = decrypt(message, privkey);
+            setCipherText(result);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        setCipherText('Ошибка: проверьте ключи и сообщение');
+      } finally {
+        setIsProcessing(false);
+      }
+    }, 10);
+  }, [message, cipherMode, pubkey, privkey]);
+
   const handleMessageChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setMessage(cleanText(e.target.value));
   };
@@ -151,11 +151,24 @@ const HomePage: React.FC = () => {
     }
   };
 
+  const sendToAnalysis = () => {
+    if (!cipherText || cipherText === 'Ошибка: проверьте ключи и сообщение' || cipherText === 'Сначала сгенерируйте или введите ключ') {
+      alert('Сначала выполните операцию, чтобы получить шифротекст');
+      return;
+    }
+    navigate('/analysis', {
+      state: {
+        ciphertext: cipherText,
+        e: pubkey.e.toString(),
+        n: pubkey.n.toString()
+      }
+    });
+  };
+
   return (
     <Container>
       <Title>RSA</Title>
 
-      {/* Message Input */}
       <Section>
         <Label>Сообщение ({message.length})</Label>
         <TextArea
@@ -172,10 +185,9 @@ const HomePage: React.FC = () => {
         </ButtonGroup>
       </Section>
 
-      {/* Key Generation Settings */}
       <Row>
         <Section>
-          <Label>📏 Длина p, q (бит)</Label>
+          <Label>Длина p, q (бит)</Label>
           <Input
             type="number"
             value={bits}
@@ -185,7 +197,7 @@ const HomePage: React.FC = () => {
           />
         </Section>
         <Section>
-          <Label>🔢 Проверок Ферма (t)</Label>
+          <Label>Проверок Ферма (t)</Label>
           <Input
             type="number"
             value={primalityTests}
@@ -196,7 +208,6 @@ const HomePage: React.FC = () => {
         </Section>
       </Row>
 
-      {/* Key Pair Display & Generation */}
       <Section>
         <Label>🔑 Ключевая пара</Label>
         <ButtonGroup>
@@ -225,7 +236,6 @@ const HomePage: React.FC = () => {
         )}
       </Section>
 
-      {/* Manual Key Inputs */}
       <Row>
         <Section>
           <Label>e (открытая экспонента)</Label>
@@ -241,7 +251,6 @@ const HomePage: React.FC = () => {
         <Input value={manualN} onChange={(e) => setManualN(e.target.value)} placeholder="n = p * q"/>
       </Section>
 
-      {/* Mode selection */}
       <Row>
         <Section>
           <Label>⚙️ Режим</Label>
@@ -254,12 +263,22 @@ const HomePage: React.FC = () => {
           </Select>
         </Section>
       </Row>
+      <Row>
+        <Section style={{display: 'flex', alignItems: 'flex-end'}}>
+          <ActionButton
+            $variant="primary"
+            onClick={performOperation}
+            disabled={isProcessing}
+          >
+            {isProcessing ? 'Выполняется...' : 'Выполнить'}
+          </ActionButton>
+        </Section>
+      </Row>
 
-      {/* Result */}
       <Section>
         <Label>{cipherMode === 'encrypt' ? 'Шифротекст' : 'Расшифрованный текст'}</Label>
-        <TextArea value={cipherText} readOnly placeholder="Результат появится здесь..."/>
-        {cipherText && cipherText !== 'Ошибка: проверьте ключи и сообщение' && (
+        <TextArea value={cipherText} readOnly placeholder="Результат появится здесь после нажатия 'Выполнить'..."/>
+        {cipherText && cipherText !== 'Ошибка: проверьте ключи и сообщение' && cipherText !== 'Сначала сгенерируйте или введите ключ' && (
           <ButtonGroup>
             <ActionButton $variant="success" onClick={() => copyToClipboard(cipherText)}>
               📋 Копировать {cipherMode === 'encrypt' ? 'шифротекст' : 'текст'}
@@ -267,11 +286,14 @@ const HomePage: React.FC = () => {
             <ActionButton onClick={() => setMessage(cipherText)}>
               📋 Копировать в сообщение
             </ActionButton>
+            {cipherMode === 'encrypt' && pubkey.n !== 0n && (
+              <ActionButton onClick={sendToAnalysis}>
+                Отправить на анализ
+              </ActionButton>
+            )}
           </ButtonGroup>
         )}
       </Section>
-
-      <FooterNote>Алфавит: {ALPHABET.slice(1)}</FooterNote>
 
       <LinkSection>
         <GithubLink href={GITHUB_ALGORITHM_URL} target="_blank" rel="noopener noreferrer">

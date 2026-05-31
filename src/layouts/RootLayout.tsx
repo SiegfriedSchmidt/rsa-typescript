@@ -43,7 +43,7 @@ const RootLayout = () => {
     <LayoutContainer>
       <NavBar>
         <StyledNavLink to="/">RSA</StyledNavLink>
-        <StyledNavLink to="/cryptanalysis">Криптоанализ</StyledNavLink>
+        <StyledNavLink to="/analysis">Криптоанализ</StyledNavLink>
       </NavBar>
       <Outlet/>
     </LayoutContainer>
