@@ -209,12 +209,14 @@ const HomePage: React.FC = () => {
         </ButtonGroup>
         {p !== 0n && q !== 0n && (
           <div style={{
-            lineBreak: "auto",
             marginTop: '0.75rem',
             fontSize: '0.85rem',
             background: '#f8f9fa',
             padding: '0.75rem',
-            borderRadius: '12px'
+            borderRadius: '12px',
+            wordBreak: 'break-all',
+            maxWidth: '100%',
+            overflowX: 'auto'
           }}>
             <div><strong>p:</strong> {p.toString()}</div>
             <div><strong>q:</strong> {q.toString()}</div>
@@ -261,6 +263,9 @@ const HomePage: React.FC = () => {
           <ButtonGroup>
             <ActionButton $variant="success" onClick={() => copyToClipboard(cipherText)}>
               📋 Копировать {cipherMode === 'encrypt' ? 'шифротекст' : 'текст'}
+            </ActionButton>
+            <ActionButton onClick={() => setMessage(cipherText)}>
+              📋 Копировать в сообщение
             </ActionButton>
           </ButtonGroup>
         )}
