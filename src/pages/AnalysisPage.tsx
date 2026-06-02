@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useEffect} from 'react';
+import React, {useState, useCallback} from 'react';
 import {
   PageContainer,
   Section,
@@ -26,7 +26,7 @@ const AnalysisPage: React.FC = () => {
   const [ciphertext, setCiphertext] = useState<string>(initialState?.ciphertext || '');
   const [eInput, setEInput] = useState<string>(initialState?.e || '65537');
   const [nInput, setNInput] = useState<string>(initialState?.n || '');
-  const [primeLimit, setPrimeLimit] = useState<number>(10000);
+  const [iterationsLimit, setIterationsLimit] = useState<number>(1000);
   const [factorResult, setFactorResult] = useState<{ p: bigint; q: bigint; d: bigint } | null>(null);
   const [error, setError] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -43,16 +43,16 @@ const AnalysisPage: React.FC = () => {
       try {
         e = BigInt(eInput);
         n = BigInt(nInput);
-        if (n <= 1) setError('n должно быть больше 1');
+        if (n <= 1) return setError('n должно быть больше 1');
       } catch {
         setError('Некорректные числа e или n');
         setIsLoading(false);
         return;
       }
 
-      const factors = factorize(n, primeLimit);
+      const factors = factorize(n, iterationsLimit);
       if (!factors) {
-        setError(`Не удалось разложить n за ${primeLimit} простых чисел. Попробуйте увеличить лимит.`);
+        setError(`Не удалось разложить n за ${iterationsLimit} итераций. Попробуйте увеличить лимит.`);
         setIsLoading(false);
         return;
       }
@@ -81,7 +81,7 @@ const AnalysisPage: React.FC = () => {
         setIsLoading(false);
       }
     }, 10);
-  }, [eInput, nInput, ciphertext, primeLimit]);
+  }, [eInput, nInput, ciphertext, iterationsLimit]);
 
   return (
     <PageContainer>
@@ -106,11 +106,11 @@ const AnalysisPage: React.FC = () => {
           </Section>
         </Row>
         <Section>
-          <Label>Количество простых чисел для перебора</Label>
+          <Label>Количество итераций для перебора</Label>
           <Input
             type="number"
-            value={primeLimit}
-            onChange={(e) => setPrimeLimit(parseInt(e.target.value) || 10000)}
+            value={iterationsLimit}
+            onChange={(e) => setIterationsLimit(parseInt(e.target.value) || 1)}
             min={100}
             step={1000}
           />

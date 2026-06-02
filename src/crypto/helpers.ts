@@ -57,6 +57,24 @@ export function binaryPowMod(base: bigint, exponent: bigint, mod: bigint): bigin
   return result;
 }
 
+export function sqrt(n: bigint): bigint {
+  let left = 1n;
+  let right = n >> 1n;
+
+  while (left < right) {
+    const mid = (left + right + 1n) >> 1n;
+    const square = mid * mid;
+
+    if (square <= n) {
+      left = mid;
+    } else {
+      right = mid - 1n;
+    }
+  }
+
+  return left;
+}
+
 export function randomBigInt(bits: number): bigint {
   if (bits <= 0) return 0n;
 

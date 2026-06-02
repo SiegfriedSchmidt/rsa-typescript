@@ -1,30 +1,45 @@
-function generatePrimes(limit: number): number[] {
-  const isPrime = new Array(limit + 1).fill(true);
-  isPrime[0] = isPrime[1] = false;
+import {sqrt} from "./helpers.ts";
 
-  for (let i = 2; i * i <= limit; i++) {
-    if (isPrime[i]) {
-      for (let j = i * i; j <= limit; j += i) {
-        isPrime[j] = false;
-      }
-    }
+export function factorize(n: bigint, iterations: number): [bigint, bigint] | null {
+  if (n % 2n === 0n) {
+    return [2n, n / 2n];
   }
 
-  return isPrime.reduce((primes: number[], prime, i) => {
-    if (prime) primes.push(i);
-    return primes;
-  }, []);
+  return fermat(n, 10000) ?? division(n, iterations);
 }
 
-export function factorize(n: bigint, number_of_primes: number): [bigint, bigint] | null {
-  for (const prime of generatePrimes(number_of_primes)) {
-    const p = BigInt(prime);
-    if (p * p > n) break;
+export function division(n: bigint, iterations: number): [bigint, bigint] | null {
+  const limit = sqrt(n)
+  console.log(`sqrt(n)=${limit}`)
 
-    if (n % p === 0n) {
-      return [p, n / p];
+  let it = 0;
+  for (let a = 3n; a <= limit; a += 2n) {
+    if (n % a === 0n) {
+      return [a, n / a];
     }
+    if (++it == iterations) return null
+  }
+  return null
+}
+
+function fermat(n: bigint, iterations: number): [bigint, bigint] | null {
+  let a = sqrt(n);
+
+  if (a * a < n) {
+    ++a;
   }
 
-  return null;
+  let it = 0;
+  while (true) {
+    const b2 = a * a - n;
+    const b = sqrt(b2);
+
+    if (b * b === b2) {
+      return [a - b, a + b];
+    }
+
+    ++a;
+    if (++it == iterations) break
+  }
+  return null
 }
