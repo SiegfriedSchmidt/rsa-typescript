@@ -1,11 +1,13 @@
 import {
-  alphabetToBlocks,
+  encode,
   binaryPowMod,
-  blocksToAlphabet,
+  decode,
+  getBlockSize,
   randomBigInt,
   randomBigIntRange
 } from "./helpers.ts";
 import type {KeyPair, Privkey, Pubkey} from "../types/general.ts";
+import {ALPHABET} from "../types/constants.ts";
 
 function fermatPrimalityTest(n: bigint, t: number): boolean {
   if (n === 2n) return true;
@@ -72,23 +74,23 @@ export function generateKeyPair(bits: number, t: number, e = 65537n, p1?: bigint
 }
 
 export function encrypt(str: string, pubkey: Pubkey) {
-  const message = alphabetToBlocks(str, pubkey.n);
+  const message = encode(str, getBlockSize(pubkey.n, false));
 
   const cipher: bigint[] = []
   for (const m of message) {
     cipher.push(binaryPowMod(m, pubkey.e, pubkey.n));
   }
 
-  return blocksToAlphabet(cipher, pubkey.n, true)
+  return decode(cipher, getBlockSize(pubkey.n, true))
 }
 
 export function decrypt(str: string, privkey: Privkey) {
-  const cipher = alphabetToBlocks(str, privkey.n, true);
+  const cipher = encode(str, getBlockSize(privkey.n, true));
 
   const message: bigint[] = []
   for (const c of cipher) {
     message.push(binaryPowMod(c, privkey.d, privkey.n));
   }
 
-  return blocksToAlphabet(message, privkey.n, false, false)
+  return decode(message, getBlockSize(privkey.n, false)).replaceAll(ALPHABET[0], '')
 }

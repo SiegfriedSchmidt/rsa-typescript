@@ -1,4 +1,4 @@
-import React, {useState, useCallback} from 'react';
+import React, {useState, useCallback, useRef} from 'react';
 import {useNavigate} from 'react-router-dom';
 import type {CipherMode, Privkey, Pubkey} from "../types/general.ts";
 import {
@@ -46,6 +46,69 @@ const HomePage: React.FC = () => {
   const [cipherText, setCipherText] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
+  const [isDragActive, setIsDragActive] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target?.result as string;
+      const cleaned = cleanText(content);
+      setMessage(cleaned);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) handleFileUpload(file);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const triggerFileInput = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type === 'text/plain') {
+      handleFileUpload(file);
+    } else {
+      alert('Пожалуйста, перетащите текстовый файл (.txt)');
+    }
+  };
+
+  const downloadCipherText = () => {
+    if (!cipherText || cipherText === 'Ошибка: проверьте ключи и сообщение' || cipherText === 'Сначала сгенерируйте или введите ключ') {
+      alert('Нет корректного текста для скачивания');
+      return;
+    }
+    const blob = new Blob([cipherText], {type: 'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = cipherMode === 'encrypt' ? 'ciphertext.txt' : 'decrypted.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleGenerateKeyPair = useCallback(() => {
     try {
       const eNum = BigInt(manualE);
@@ -78,7 +141,8 @@ const HomePage: React.FC = () => {
       setP(0n);
       setQ(0n);
       setDiffPQ(0n);
-    } catch (_) {
+    } catch (err) {
+      console.error(err);
       alert('Некорректные числа в ключах');
     }
   }, [manualE, manualD, manualN]);
@@ -171,17 +235,39 @@ const HomePage: React.FC = () => {
 
       <Section>
         <Label>Сообщение ({message.length})</Label>
-        <TextArea
-          value={message}
-          onChange={handleMessageChange}
-          placeholder="Введите сообщение..."
-        />
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          style={{
+            position: 'relative',
+            border: isDragActive ? '2px dashed #3b82f6' : '2px solid transparent',
+            borderRadius: '16px',
+            transition: 'border 0.2s ease'
+          }}
+        >
+          <TextArea
+            value={message}
+            onChange={handleMessageChange}
+            placeholder="Введите сообщение или перетащите .txt файл..."
+          />
+        </div>
         <ButtonGroup>
           <ActionButton onClick={() => insertTestText(TEST_TEXTS.short)}>Короткий</ActionButton>
           <ActionButton onClick={loadLongText} disabled={isLoadingLongText}>
             {isLoadingLongText ? 'Загрузка...' : 'Длинный'}
           </ActionButton>
           <ActionButton onClick={() => insertTestText(TEST_TEXTS.alphabet)}>Алфавит</ActionButton>
+          <ActionButton onClick={triggerFileInput}>
+            📂 Загрузить файл
+          </ActionButton>
+          <input
+            type="file"
+            accept=".txt"
+            ref={fileInputRef}
+            onChange={handleFileSelect}
+            style={{display: 'none'}}
+          />
         </ButtonGroup>
       </Section>
 
@@ -285,6 +371,9 @@ const HomePage: React.FC = () => {
             </ActionButton>
             <ActionButton onClick={() => setMessage(cipherText)}>
               📋 Копировать в сообщение
+            </ActionButton>
+            <ActionButton onClick={downloadCipherText}>
+              💾 Скачать как .txt
             </ActionButton>
             {cipherMode === 'encrypt' && pubkey.n !== 0n && (
               <ActionButton onClick={sendToAnalysis}>

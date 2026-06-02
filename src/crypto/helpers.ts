@@ -18,8 +18,7 @@ export function getBlockSize(n: bigint, cipher: boolean): number {
   return k;
 }
 
-export function blocksToAlphabet(blocks: bigint[], n: bigint, cipher = false, include_zeros = true): string {
-  const block_size = getBlockSize(n, cipher)
+export function decode(blocks: bigint[], block_size: number): string {
   let encoded = ""
   for (let block of blocks) {
     let block_encoded = ""
@@ -27,15 +26,13 @@ export function blocksToAlphabet(blocks: bigint[], n: bigint, cipher = false, in
       block_encoded += ALPHABET[Number(block % base)]
       block /= base
     }
-    block_encoded = block_encoded.split('').reverse().join('')
-    if (include_zeros) block_encoded = block_encoded.padStart(block_size, ALPHABET[0])
+    block_encoded = block_encoded.split('').reverse().join('').padStart(block_size, ALPHABET[0])
     encoded += block_encoded
   }
   return encoded
 }
 
-export function alphabetToBlocks(text: string, n: bigint, cipher = false): bigint[] {
-  const block_size = getBlockSize(n, cipher)
+export function encode(text: string, block_size: number): bigint[] {
   const blocks = new Array<bigint>(Math.ceil(text.length / block_size)).fill(0n)
   for (let i = 0; i < text.length; ++i) {
     const idx = Math.floor(i / block_size);
